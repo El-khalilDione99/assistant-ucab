@@ -49,6 +49,14 @@ CREATE TABLE IF NOT EXISTS questions (
   text TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS questions_ts ON questions(ts);
+CREATE TABLE IF NOT EXISTS photos (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, -- un numéro n'est jamais réutilisé (cache des navigateurs)
+  file TEXT NOT NULL,            -- nom du fichier dans DATA_DIR/photos
+  caption TEXT NOT NULL,         -- courte description, ex. « Bibliothèque, 1er étage »
+  keywords TEXT NOT NULL DEFAULT '', -- autres mots (synonymes, arabe…)
+  size INTEGER NOT NULL DEFAULT 0,
+  created_at INTEGER NOT NULL
+);
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 `;
 

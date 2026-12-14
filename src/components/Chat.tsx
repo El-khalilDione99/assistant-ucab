@@ -4,9 +4,24 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 import ReactMarkdown from "react-markdown";
 import { QUICK, SLIDES, UI, type Lang } from "@/lib/i18n";
 
+type Photo = { id: number; caption: string };
 type Item =
-  | { kind: "msg"; role: "user" | "assistant"; content: string; time: string; lang: Lang; pending?: boolean }
+  | { kind: "msg"; role: "user" | "assistant"; content: string; time: string; lang: Lang; pending?: boolean; photos?: Photo[] }
   | { kind: "sys"; text: string; lang: Lang };
+
+/** Sépare le texte de la réponse de la liste des photos envoyée à la fin. */
+const PHOTOS_SEPARATOR = "\u001e";
+
+function splitAnswer(raw: string): { text: string; photos: Photo[] } {
+  const at = raw.indexOf(PHOTOS_SEPARATOR);
+  if (at === -1) return { text: raw, photos: [] };
+  try {
+    const photos = JSON.parse(raw.slice(at + 1)) as Photo[];
+    return { text: raw.slice(0, at), photos: Array.isArray(photos) ? photos : [] };
+  } catch {
+    return { text: raw.slice(0, at), photos: [] };
+  }
+}
 
 const dirOf = (l: Lang) => (l === "ar" ? "rtl" : "ltr");
 const now = () => new Date().toLocaleTimeString("fr-SN", { hour: "2-digit", minute: "2-digit" });
@@ -50,10 +65,11 @@ export default function Chat() {
     return () => clearInterval(id);
   }, []);
 
-  useEffect(() => {
+  const scrollDown = useCallback(() => {
     const el = threadRef.current;
     if (el) el.scrollTop = el.scrollHeight;
-  }, [items]);
+  }, []);
+  useEffect(scrollDown, [items, scrollDown]);
 
   const switchLang = (l: Lang) => {
     if (l === lang) return;
@@ -78,12 +94,12 @@ export default function Chat() {
         { kind: "msg", role: "assistant", content: "", time: now(), lang, pending: true },
       ]);
 
-      const update = (content: string, done: boolean) =>
+      const update = (content: string, done: boolean, photos?: Photo[]) =>
         setItems((prev) => {
           const next = [...prev];
           const last = next[next.length - 1];
           if (last?.kind === "msg" && last.role === "assistant") {
-            next[next.length - 1] = { ...last, content, pending: !done, time: done ? now() : last.time };
+            next[next.length - 1] = { ...last, content, photos, pending: !done, time: done ? now() : last.time };
           }
           return next;
         });
@@ -105,9 +121,10 @@ export default function Chat() {
           const { value, done } = await reader.read();
           if (done) break;
           text += decoder.decode(value, { stream: true });
-          update(text, false);
+          update(splitAnswer(text).text, false);
         }
-        update(text || UI[lang].error, true);
+        const answer = splitAnswer(text);
+        update(answer.text || UI[lang].error, true, answer.photos);
       } catch {
         update(UI[lang].error, true);
       } finally {
@@ -265,6 +282,13 @@ export default function Chat() {
                         </ReactMarkdown>
                       </div>
                     )}
+                    {!it.pending && it.photos?.map((p) => (
+                      <a key={p.id} className="photo" href={`/api/photos/${p.id}`} target="_blank" rel="noopener noreferrer">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img src={`/api/photos/${p.id}`} alt={p.caption} loading="lazy" onLoad={scrollDown} />
+                        <span dir="auto">{p.caption}</span>
+                      </a>
+                    ))}
                     {!it.pending && <span className="time">{it.time}</span>}
                   </div>
                 </div>

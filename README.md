@@ -64,6 +64,21 @@ Node.js 22.13 ou plus récent est nécessaire (pour la base SQLite intégrée).
    (par exemple un dossier à côté de l'application), sinon les documents et les statistiques seraient perdus.
 5. Relier le domaine `assistant-ucab.com` à l'application.
 
+## Mise en ligne sur Render
+
+L'offre gratuite de Render **n'a pas de disque permanent** : tout ce qui est écrit sur le serveur
+(base de données, documents, photos, comptes, statistiques) est effacé à chaque mise en veille
+(après 15 minutes sans visite) ou redémarrage. Le site repart alors avec les documents du dossier
+`knowledge/`, et l'espace administration affiche un avertissement.
+
+Pour garder les données :
+
+1. Dans le tableau de bord Render, passer le service en offre **Starter** (payante).
+2. Onglet **Disks** : ajouter un disque, chemin de montage `/var/data`, taille 1 Go.
+3. Onglet **Environment** : ajouter `DATA_DIR` = `/var/data`, puis redéployer.
+
+Les documents ajoutés avant ces réglages sont perdus : il faudra les envoyer à nouveau une fois.
+
 ## Protection
 
 - 15 questions par minute au maximum par visiteur.

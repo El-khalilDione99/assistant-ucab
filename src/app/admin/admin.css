@@ -82,6 +82,8 @@ input:focus,select:focus{outline:2px solid var(--g3);outline-offset:0;border-col
 .side .user button{margin-top:8px;background:none;border:0;color:var(--gold);padding:0;font-size:13px}
 
 main{padding:28px 32px 48px;min-width:0}
+.storage-warn{background:var(--warn);border:1px solid var(--gold);border-radius:12px;padding:12px 16px;margin-bottom:20px;line-height:1.5;font-size:14px}
+.storage-warn code{font-size:13px}
 .head{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;margin-bottom:22px}
 .head h2{font-size:26px}
 .head p{margin:2px 0 0;color:var(--mute);font-size:14px}

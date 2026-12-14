@@ -7,7 +7,7 @@ import Documents from "./Documents";
 import Photos from "./Photos";
 import Questions from "./Questions";
 
-export type Admin = { id: number; email: string; name: string };
+export type Admin = { id: number; email: string; name: string; temporaryStorage?: boolean };
 type View = "dash" | "docs" | "pics" | "qs" | "acc";
 
 /** Appel à l'API d'administration. Renvoie null si la session a expiré. */
@@ -246,6 +246,13 @@ function Shell({ me, onLogout }: { me: Admin; onLogout: () => void }) {
         </div>
       </nav>
       <main>
+        {me.temporaryStorage && (
+          <div className="storage-warn" role="alert">
+            <b>Attention : les changements ne sont pas gardés.</b> Le site tourne sur l&apos;offre gratuite de Render,
+            sans disque. À chaque mise en veille ou redémarrage, les documents, photos, comptes et statistiques
+            reviennent à zéro. Il faut ajouter un disque et régler <code>DATA_DIR</code> (voir le README).
+          </div>
+        )}
         {view === "dash" && <Dashboard go={go} onOpenCount={setOpenCount} />}
         {view === "docs" && <Documents />}
         {view === "pics" && <Photos />}

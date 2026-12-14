@@ -9,6 +9,13 @@ import { DatabaseSync } from "node:sqlite";
  */
 export const DATA_DIR = process.env.DATA_DIR || path.join(process.cwd(), "data");
 
+/**
+ * Vrai quand les données risquent d'être effacées : sur Render, sans disque (DATA_DIR non réglé),
+ * tout ce qui est écrit sur le serveur disparaît à chaque mise en veille ou redémarrage.
+ * L'espace administration affiche alors un avertissement.
+ */
+export const TEMPORARY_STORAGE = Boolean(process.env.RENDER) && !process.env.DATA_DIR;
+
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS admins (
   id INTEGER PRIMARY KEY,

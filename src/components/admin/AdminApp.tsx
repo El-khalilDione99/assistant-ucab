@@ -4,10 +4,11 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import Accounts from "./Accounts";
 import Dashboard from "./Dashboard";
 import Documents from "./Documents";
+import Photos from "./Photos";
 import Questions from "./Questions";
 
 export type Admin = { id: number; email: string; name: string };
-type View = "dash" | "docs" | "qs" | "acc";
+type View = "dash" | "docs" | "pics" | "qs" | "acc";
 
 /** Appel à l'API d'administration. Renvoie null si la session a expiré. */
 export async function api<T>(url: string, init?: RequestInit): Promise<T> {
@@ -46,6 +47,13 @@ const Icon = {
       <path d="M14 3v6h6M8 13h8M8 17h5" />
     </>
   ),
+  pics: (
+    <>
+      <rect x="3.5" y="5" width="17" height="14" rx="3" />
+      <circle cx="9" cy="10" r="1.8" />
+      <path d="M4.5 17l4.5-4 3.5 3 3-2.5 4 3.5" />
+    </>
+  ),
   qs: (
     <>
       <circle cx="12" cy="12" r="9" />
@@ -59,7 +67,7 @@ const Icon = {
     </>
   ),
 };
-const LABELS: Record<View, string> = { dash: "Tableau de bord", docs: "Documents", qs: "Sans réponse", acc: "Comptes" };
+const LABELS: Record<View, string> = { dash: "Tableau de bord", docs: "Documents", pics: "Photos", qs: "Sans réponse", acc: "Comptes" };
 
 export default function AdminApp() {
   const [me, setMe] = useState<Admin | null | undefined>(undefined);
@@ -240,6 +248,7 @@ function Shell({ me, onLogout }: { me: Admin; onLogout: () => void }) {
       <main>
         {view === "dash" && <Dashboard go={go} onOpenCount={setOpenCount} />}
         {view === "docs" && <Documents />}
+        {view === "pics" && <Photos />}
         {view === "qs" && <Questions go={go} onOpenCount={setOpenCount} />}
         {view === "acc" && <Accounts me={me} />}
       </main>

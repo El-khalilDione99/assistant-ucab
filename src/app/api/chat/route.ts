@@ -3,9 +3,13 @@ import { after } from "next/server";
 import { streamAnswer, MissingKeyError, type ChatMessage } from "@/lib/ai";
 import { readCookie } from "@/lib/auth";
 import { contextFor } from "@/lib/knowledge";
-import { buildSystemPrompt, NO_ANSWER } from "@/lib/prompt";
+import { photosFor, MAX_PER_ANSWER } from "@/lib/photos";
+import { buildSystemPrompt, NO_ANSWER, PHOTO_CODE, visibleText } from "@/lib/prompt";
 import { isMobile, logQuestion, VISITOR_COOKIE } from "@/lib/stats";
 import type { Lang } from "@/lib/i18n";
+
+/** Sépare le texte de la réponse de la liste des photos, à la fin du flux. */
+const PHOTOS_SEPARATOR = "\u001e";
 
 const MAX_MESSAGES = 12; // historique envoyé à l'IA
 const MAX_CHARS = 600; // longueur maximale d'un message
@@ -56,7 +60,8 @@ export async function POST(request: Request) {
   const question = clean[clean.length - 1].content;
   // On cherche dans les documents avec la question et la précédente (pour « et pour le master ? »).
   const userTurns = clean.filter((m) => m.role === "user").slice(-2).map((m) => m.content);
-  const system = buildSystemPrompt(await contextFor(userTurns.join("\n")), uiLang);
+  const photos = photosFor(userTurns.join("\n"));
+  const system = buildSystemPrompt(await contextFor(userTurns.join("\n")), uiLang, photos);
   const iterator = streamAnswer(system, clean);
 
   // On attend le premier morceau pour pouvoir renvoyer une vraie erreur si l'IA ne répond pas.
@@ -83,18 +88,8 @@ export async function POST(request: Request) {
 
   const stream = new ReadableStream<Uint8Array>({
     async start(controller) {
-      // Le code « sans réponse » ne doit jamais apparaître à l'écran :
-      // on garde toujours la fin du texte en réserve tant qu'elle pourrait en être le début.
-      const flush = () => {
-        let visible = full.replace(NO_ANSWER, "");
-        for (let k = NO_ANSWER.length - 1; k > 0; k--) {
-          if (visible.endsWith(NO_ANSWER.slice(0, k))) {
-            visible = visible.slice(0, -k);
-            break;
-          }
-        }
-        // Les espaces de fin attendent le morceau suivant (ils peuvent précéder le code).
-        visible = visible.trimEnd();
+      const flush = (final = false) => {
+        const visible = visibleText(full, final);
         if (visible.length > sent) {
           controller.enqueue(encoder.encode(visible.slice(sent)));
           sent = visible.length;
@@ -114,7 +109,14 @@ export async function POST(request: Request) {
         ok = false;
         console.error("[chat] stream", err);
       } finally {
-        flush();
+        flush(true);
+        // Photos choisies par l'IA : seulement celles de la liste proposée.
+        const offered = new Map(photos.map((p) => [p.id, p.caption]));
+        const chosen = [...new Set([...full.matchAll(PHOTO_CODE)].map((m) => Number(m[1])))]
+          .filter((id) => offered.has(id))
+          .slice(0, MAX_PER_ANSWER)
+          .map((id) => ({ id, caption: offered.get(id)! }));
+        if (ok && chosen.length) controller.enqueue(encoder.encode(PHOTOS_SEPARATOR + JSON.stringify(chosen)));
         controller.close();
         finished(ok && full.trim() ? !full.includes(NO_ANSWER) : null);
       }

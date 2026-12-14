@@ -13,6 +13,9 @@ Il répond aux futurs bacheliers, aux étudiants et aux parents, en français et
   - Tableau de bord : visiteurs, questions, sujets, heures d'affluence, langue, appareil.
   - Documents : on ajoute un PDF, un Word (.docx) ou une photo d'un document papier.
     Le texte est lu automatiquement (lecture des photos en français et en arabe).
+  - Photos : on ajoute une photo (campus, salle, événement…) avec une courte description.
+    Quand une question parle de ce que montre la photo, l'assistant l'affiche sous sa réponse,
+    en français comme en arabe. Les photos sont gardées dans `data/photos/`.
   - Questions sans réponse : ce que l'assistant n'a pas trouvé dans les documents.
 - **Base de connaissances** : les documents ajoutés dans l'espace administration.
   L'assistant ne répond qu'avec ce qui y est écrit. Au premier démarrage, les fichiers

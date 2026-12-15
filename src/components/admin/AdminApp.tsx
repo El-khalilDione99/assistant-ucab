@@ -250,7 +250,8 @@ function Shell({ me, onLogout }: { me: Admin; onLogout: () => void }) {
           <div className="storage-warn" role="alert">
             <b>Attention : les changements ne sont pas gardés.</b> Le site tourne sur l&apos;offre gratuite de Render,
             sans disque. À chaque mise en veille ou redémarrage, les documents, photos, comptes et statistiques
-            reviennent à zéro. Il faut ajouter un disque et régler <code>DATA_DIR</code> (voir le README).
+            reviennent à zéro. Pour les garder gratuitement, reliez une base Turso avec <code>TURSO_DATABASE_URL</code> et{" "}
+            <code>TURSO_AUTH_TOKEN</code> (voir le README).
           </div>
         )}
         {view === "dash" && <Dashboard go={go} onOpenCount={setOpenCount} />}

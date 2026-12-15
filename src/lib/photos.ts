@@ -1,4 +1,4 @@
-import { mkdir, readFile, unlink, writeFile } from "node:fs/promises";
+import { readFile, unlink } from "node:fs/promises";
 import path from "node:path";
 import { DATA_DIR, all, get, run } from "./db";
 import { terms } from "./knowledge";
@@ -10,7 +10,10 @@ import { terms } from "./knowledge";
  */
 
 export const MAX_PHOTO = 8 * 1024 * 1024; // 8 Mo
+/** Anciennes photos, gardées en fichiers avant qu'elles soient dans la base. */
 const PHOTOS_DIR = path.join(DATA_DIR, "photos");
+const PART = 512 * 1024;
+const COLUMNS = "id, file, caption, keywords, size, created_at";
 const MAX_IN_PROMPT = 40; // photos proposées à l'IA pour une question
 export const MAX_PER_ANSWER = 2;
 
@@ -36,7 +39,7 @@ export async function addPhoto(file: File, caption: string, keywords: string): P
   const ext = sniff(buffer);
   if (!ext) return "Format non pris en charge. Envoyez une photo .jpg, .png ou .webp.";
 
-  const { lastInsertRowid } = run(
+  const { lastInsertRowid } = await run(
     "INSERT INTO photos (file, caption, keywords, size, created_at) VALUES ('', ?, ?, ?, ?)",
     caption.trim().slice(0, 200),
     keywords.trim().slice(0, 300),
@@ -45,34 +48,40 @@ export async function addPhoto(file: File, caption: string, keywords: string): P
   );
   const id = Number(lastInsertRowid);
   const stored = `${id}${ext}`;
-  await mkdir(PHOTOS_DIR, { recursive: true });
-  await writeFile(path.join(PHOTOS_DIR, stored), buffer);
-  run("UPDATE photos SET file = ? WHERE id = ?", stored, id);
-  return get<PhotoRow>("SELECT * FROM photos WHERE id = ?", id)!;
+  // La photo est gardée dans la base, en morceaux. Elle n'apparaît qu'une fois complète.
+  for (let n = 0; n * PART < buffer.length; n++) {
+    await run("INSERT INTO photo_parts (photo_id, n, data) VALUES (?, ?, ?)", id, n, buffer.subarray(n * PART, (n + 1) * PART));
+  }
+  await run("UPDATE photos SET file = ? WHERE id = ?", stored, id);
+  return (await get<PhotoRow>(`SELECT ${COLUMNS} FROM photos WHERE id = ?`, id))!;
 }
 
-export function updatePhoto(id: number, caption?: unknown, keywords?: unknown) {
-  if (typeof caption === "string" && caption.trim()) run("UPDATE photos SET caption = ? WHERE id = ?", caption.trim().slice(0, 200), id);
-  if (typeof keywords === "string") run("UPDATE photos SET keywords = ? WHERE id = ?", keywords.trim().slice(0, 300), id);
+export async function updatePhoto(id: number, caption?: unknown, keywords?: unknown) {
+  if (typeof caption === "string" && caption.trim()) await run("UPDATE photos SET caption = ? WHERE id = ?", caption.trim().slice(0, 200), id);
+  if (typeof keywords === "string") await run("UPDATE photos SET keywords = ? WHERE id = ?", keywords.trim().slice(0, 300), id);
 }
 
 export async function deletePhoto(id: number) {
-  const row = get<{ file: string }>("SELECT file FROM photos WHERE id = ?", id);
+  const row = await get<{ file: string }>("SELECT file FROM photos WHERE id = ?", id);
   if (!row) return false;
-  run("DELETE FROM photos WHERE id = ?", id);
+  await run("DELETE FROM photos WHERE id = ?", id);
+  await run("DELETE FROM photo_parts WHERE photo_id = ?", id);
   if (row.file) await unlink(path.join(PHOTOS_DIR, row.file)).catch(() => {});
   return true;
 }
 
-export function listPhotos(): PhotoRow[] {
-  return all<PhotoRow>("SELECT * FROM photos WHERE file != '' ORDER BY created_at DESC, id DESC");
+export function listPhotos(): Promise<PhotoRow[]> {
+  return all<PhotoRow>(`SELECT ${COLUMNS} FROM photos WHERE file != '' ORDER BY created_at DESC, id DESC`);
 }
 
 /** Fichier d'une photo, pour l'afficher. */
 export async function readPhoto(id: number): Promise<{ data: Buffer; type: string } | null> {
-  const row = get<{ file: string }>("SELECT file FROM photos WHERE id = ? AND file != ''", id);
+  const row = await get<{ file: string }>("SELECT file FROM photos WHERE id = ? AND file != ''", id);
   if (!row) return null;
-  const data = await readFile(path.join(PHOTOS_DIR, row.file)).catch(() => null);
+  const parts = await all<{ data: Uint8Array }>("SELECT data FROM photo_parts WHERE photo_id = ? ORDER BY n", id);
+  const data = parts.length
+    ? Buffer.concat(parts.map((p) => p.data))
+    : await readFile(path.join(PHOTOS_DIR, row.file)).catch(() => null);
   return data ? { data, type: TYPES[path.extname(row.file)] || "application/octet-stream" } : null;
 }
 
@@ -80,8 +89,8 @@ export async function readPhoto(id: number): Promise<{ data: Buffer; type: strin
  * Liste des photos à proposer à l'IA pour cette question.
  * S'il y en a beaucoup, on garde celles dont la description partage le plus de mots avec la question.
  */
-export function photosFor(question: string): { id: number; caption: string; keywords: string }[] {
-  const photos = listPhotos();
+export async function photosFor(question: string): Promise<{ id: number; caption: string; keywords: string }[]> {
+  const photos = await listPhotos();
   if (photos.length <= MAX_IN_PROMPT) return photos;
   const q = new Set(terms(question));
   return photos

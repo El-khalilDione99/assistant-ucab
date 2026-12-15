@@ -60,7 +60,7 @@ export async function POST(request: Request) {
   const question = clean[clean.length - 1].content;
   // On cherche dans les documents avec la question et la précédente (pour « et pour le master ? »).
   const userTurns = clean.filter((m) => m.role === "user").slice(-2).map((m) => m.content);
-  const photos = photosFor(userTurns.join("\n"));
+  const photos = await photosFor(userTurns.join("\n"));
   const system = buildSystemPrompt(await contextFor(userTurns.join("\n")), uiLang, photos);
   const iterator = streamAnswer(system, clean);
 
@@ -128,7 +128,7 @@ export async function POST(request: Request) {
     const answered = await done;
     if (answered === null) return;
     try {
-      logQuestion({ visitor: visitor!, lang: answerLang, mobile, answered, text: question });
+      await logQuestion({ visitor: visitor!, lang: answerLang, mobile, answered, text: question });
     } catch (err) {
       console.error("[chat] stats", err);
     }

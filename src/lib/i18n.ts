@@ -1,6 +1,7 @@
 export type Lang = "fr" | "ar";
 
-export const PHONE = "+221 77 645 80 11";
+export const PHONE = "+221 77 623 11 94";
+export const EMAIL = "byankhoba@gmail.com";
 
 export const UI = {
   fr: {
@@ -12,7 +13,7 @@ export const UI = {
     centresT: "Nos 4 centres",
     centres: ["Dakar · Fass Mbao", "Touba", "Bambey", "Saint-Louis"],
     placeholder: "Écrivez votre question…",
-    footNote: `Pour une information officielle, appelez l'UCAB au ${PHONE}.`,
+    footNote: `Pour une information officielle, appelez l'UCAB au ${PHONE} ou écrivez à ${EMAIL}.`,
     today: "Aujourd'hui",
     switched: "L'assistant répond maintenant en français",
     reset: "Nouvelle conversation",
@@ -20,7 +21,7 @@ export const UI = {
     question: "Votre question",
     quickLabel: "Questions rapides",
     langLabel: "Langue",
-    error: "Désolé, je n'arrive pas à répondre pour le moment. Réessayez dans un instant, ou appelez l'UCAB au +221 77 645 80 11.",
+    error: `Désolé, je n'arrive pas à répondre pour le moment. Réessayez dans un instant, ou appelez l'UCAB au ${PHONE}.`,
     tooMany: "Vous avez posé beaucoup de questions d'un coup. Patientez une minute, puis réessayez.",
     ticker: [
       "Toutes vos questions sur l'UCAB Dakar, à toute heure",
@@ -47,7 +48,7 @@ export const UI = {
     centresT: "مراكزنا الأربعة",
     centres: ["داكار · فاس مباو", "طوبى", "بامبي", "سان لويس"],
     placeholder: "اكتب سؤالك…",
-    footNote: "للحصول على معلومة رسمية، اتصل بالجامعة: 11 80 645 77 221+",
+    footNote: "للحصول على معلومة رسمية، اتصل بالجامعة: 94 11 623 77 221+ أو راسلنا على byankhoba@gmail.com",
     today: "اليوم",
     switched: "يجيب المساعد الآن بالعربية",
     reset: "محادثة جديدة",
@@ -55,13 +56,13 @@ export const UI = {
     question: "سؤالك",
     quickLabel: "أسئلة سريعة",
     langLabel: "اللغة",
-    error: "عذراً، لا أستطيع الإجابة حالياً. حاول بعد لحظات، أو اتصل بالجامعة على الرقم 11 80 645 77 221+.",
+    error: "عذراً، لا أستطيع الإجابة حالياً. حاول بعد لحظات، أو اتصل بالجامعة على الرقم 94 11 623 77 221+.",
     tooMany: "لقد أرسلت أسئلة كثيرة دفعة واحدة. انتظر دقيقة ثم أعد المحاولة.",
     ticker: [
       "كل أسئلتك عن جامعة الشيخ أحمد بامبا بداكار، في أي وقت",
       "ليسانس في الهندسة المدنية والمساحة والطبوغرافيا والكهرباء والمعلوماتية الصناعية",
       "البكالوريا العربية معترف بها من الدولة منذ 2013",
-      "التسجيل المسبق: استفسر على الرقم 11 80 645 77 221+",
+      "التسجيل المسبق: استفسر على الرقم 94 11 623 77 221+",
       "جامعة معتمدة منذ 2016",
       "حرم داكار في فاس مباو، قرابة 2000 طالب",
     ],

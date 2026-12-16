@@ -1,6 +1,6 @@
 import { mkdir, readdir, readFile, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { DATA_DIR, all, get, run } from "./db";
+import { DATA_DIR, REMOTE, all, get, run } from "./db";
 
 export const CATEGORIES = [
   "Présentation",
@@ -95,39 +95,45 @@ async function extract(kind: Kind, buffer: Buffer): Promise<{ text: string; page
   return { text: buffer.toString("utf8").trim(), pages: 0 };
 }
 
-/** Enregistre un fichier reçu et lit son texte (appelé en arrière-plan). */
+/**
+ * Garde une copie du fichier d'origine (appelé en arrière-plan).
+ * Avec la base en ligne (Turso), seul le texte lu est gardé : c'est lui que l'assistant utilise.
+ */
 export async function saveFile(id: number, filename: string, buffer: Buffer) {
+  if (REMOTE) return;
   await mkdir(FILES_DIR, { recursive: true });
-  const old = get<{ file: string | null }>("SELECT file FROM documents WHERE id = ?", id)?.file;
+  const old = (await get<{ file: string | null }>("SELECT file FROM documents WHERE id = ?", id))?.file;
   if (old) await unlink(path.join(FILES_DIR, old)).catch(() => {});
   const stored = `${id}${path.extname(filename).toLowerCase()}`;
   await writeFile(path.join(FILES_DIR, stored), buffer);
-  run("UPDATE documents SET file = ? WHERE id = ?", stored, id);
+  await run("UPDATE documents SET file = ? WHERE id = ?", stored, id);
 }
 
 export async function processDocument(id: number, kind: Kind, buffer: Buffer) {
   try {
     const { text, pages } = await extract(kind, buffer);
     if (!text) throw new ReadError("Aucun texte trouvé dans ce document.");
-    run("UPDATE documents SET status = 'ok', error = NULL, text = ?, pages = ? WHERE id = ?", text, pages, id);
+    await run("UPDATE documents SET status = 'ok', error = NULL, text = ?, pages = ? WHERE id = ?", text, pages, id);
   } catch (err) {
     const message = err instanceof ReadError
       ? err.message
       : "Impossible de lire ce document. Vérifiez qu'il s'ouvre bien sur votre ordinateur.";
     console.error("[documents]", id, err);
-    run("UPDATE documents SET status = 'err', error = ? WHERE id = ?", message, id);
+    await run("UPDATE documents SET status = 'err', error = ? WHERE id = ?", message, id);
   }
 }
 
 export async function deleteDocument(id: number) {
-  const row = get<{ file: string | null }>("SELECT file FROM documents WHERE id = ?", id);
+  const row = await get<{ file: string | null }>("SELECT file FROM documents WHERE id = ?", id);
   if (!row) return false;
-  run("DELETE FROM documents WHERE id = ?", id);
-  if (row.file) await unlink(path.join(FILES_DIR, row.file)).catch(() => {});
+  await run("DELETE FROM documents WHERE id = ?", id);
+  if (row.file && !REMOTE) await unlink(path.join(FILES_DIR, row.file)).catch(() => {});
   return true;
 }
 
 /* ---------- Premiers documents ---------- */
+
+let seeded = false;
 
 const SEED_CATEGORY: Record<string, string> = {
   "01": "Présentation",
@@ -145,7 +151,11 @@ const SEED_CATEGORY: Record<string, string> = {
  * Ensuite, tout se gère depuis l'espace administration.
  */
 export async function seedDocuments() {
-  if (get("SELECT value FROM meta WHERE key = 'seeded'")) return;
+  if (seeded) return;
+  // Une seule fois, même si plusieurs demandes arrivent en même temps.
+  const { changes } = await run("INSERT OR IGNORE INTO meta (key, value) VALUES ('seeded', '1')");
+  seeded = true;
+  if (!changes) return;
   const dir = path.join(process.cwd(), "knowledge");
   const files = (await readdir(dir).catch(() => [] as string[]))
     .filter((f) => f.endsWith(".md") && f.toLowerCase() !== "readme.md")
@@ -153,7 +163,7 @@ export async function seedDocuments() {
   for (const f of files) {
     const text = (await readFile(path.join(dir, f), "utf8")).trim();
     const title = text.match(/^#\s+(.+)$/m)?.[1]?.trim() || f.replace(/^\d+-|\.md$/g, "");
-    run(
+    await run(
       "INSERT INTO documents (name, category, kind, size, status, text, created_at) VALUES (?, ?, 'texte', ?, 'ok', ?, ?)",
       title,
       SEED_CATEGORY[f.slice(0, 2)] || "Autre",
@@ -162,10 +172,9 @@ export async function seedDocuments() {
       Date.now(),
     );
   }
-  run("INSERT OR REPLACE INTO meta (key, value) VALUES ('seeded', '1')");
 }
 
-export function listDocuments(): DocRow[] {
+export function listDocuments(): Promise<DocRow[]> {
   return all<DocRow>(
     "SELECT id, name, category, kind, file, size, pages, status, error, created_at FROM documents ORDER BY created_at DESC, id DESC",
   );

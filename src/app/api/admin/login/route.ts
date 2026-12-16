@@ -9,13 +9,13 @@ export async function POST(request: Request) {
   if (typeof email !== "string" || typeof password !== "string") {
     return Response.json({ error: "Saisissez votre e-mail et votre mot de passe." }, { status: 400 });
   }
-  if (!hasAnyAdmin()) {
+  if (!(await hasAnyAdmin())) {
     return Response.json(
       { error: "Aucun compte n'existe encore. Renseignez ADMIN_EMAIL et ADMIN_PASSWORD dans la configuration du site." },
       { status: 503 },
     );
   }
-  const session = login(email, password);
+  const session = await login(email, password);
   if (!session) {
     recordFailedLogin(ip);
     return Response.json({ error: "E-mail ou mot de passe incorrect." }, { status: 401 });

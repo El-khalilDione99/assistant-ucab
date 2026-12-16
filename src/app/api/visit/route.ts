@@ -8,7 +8,7 @@ export async function POST(request: Request) {
   const isNew = !visitor || !/^[\w-]{8,64}$/.test(visitor);
   if (isNew) visitor = randomUUID();
   try {
-    logVisit(visitor!, isMobile(request.headers.get("user-agent")));
+    await logVisit(visitor!, isMobile(request.headers.get("user-agent")));
   } catch (err) {
     console.error("[visit]", err);
   }

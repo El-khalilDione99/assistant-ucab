@@ -2,14 +2,14 @@ import { requireAdmin } from "@/lib/auth";
 import { addPhoto, listPhotos } from "@/lib/photos";
 
 export async function GET(request: Request) {
-  const admin = requireAdmin(request);
+  const admin = await requireAdmin(request);
   if (admin instanceof Response) return admin;
-  return Response.json({ photos: listPhotos() });
+  return Response.json({ photos: await listPhotos() });
 }
 
 /** Reçoit une photo et sa description. */
 export async function POST(request: Request) {
-  const admin = requireAdmin(request);
+  const admin = await requireAdmin(request);
   if (admin instanceof Response) return admin;
   const form = await request.formData().catch(() => null);
   const file = form?.get("photo");

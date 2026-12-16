@@ -24,20 +24,20 @@ export function topicOf(question: string): string {
   return "Autre";
 }
 
-export function logVisit(visitor: string, mobile: boolean) {
+export async function logVisit(visitor: string, mobile: boolean) {
   // Une visite par visiteur et par heure suffit pour compter.
-  const recent = get("SELECT 1 FROM visits WHERE visitor = ? AND ts > ?", visitor, Date.now() - 3600_000);
-  if (!recent) run("INSERT INTO visits (visitor, ts, mobile) VALUES (?, ?, ?)", visitor, Date.now(), mobile ? 1 : 0);
+  const recent = await get("SELECT 1 FROM visits WHERE visitor = ? AND ts > ?", visitor, Date.now() - 3600_000);
+  if (!recent) await run("INSERT INTO visits (visitor, ts, mobile) VALUES (?, ?, ?)", visitor, Date.now(), mobile ? 1 : 0);
 }
 
-export function logQuestion(q: {
+export async function logQuestion(q: {
   visitor: string;
   lang: "fr" | "ar";
   mobile: boolean;
   answered: boolean;
   text: string;
 }) {
-  run(
+  await run(
     "INSERT INTO questions (visitor, ts, lang, mobile, topic, answered, text) VALUES (?, ?, ?, ?, ?, ?, ?)",
     q.visitor,
     Date.now(),
@@ -93,14 +93,14 @@ function summary(qs: Q[], vs: V[]) {
   };
 }
 
-export function dashboard(period: Period) {
+export async function dashboard(period: Period) {
   const now = Date.now();
   const buckets = bucketsFor(period, now);
   const since = buckets[0].start;
   const prevSince = since - (now - since);
 
-  const qs = all<Q>("SELECT ts, visitor, lang, mobile, topic, answered FROM questions WHERE ts >= ?", prevSince);
-  const vs = all<V>("SELECT ts, visitor FROM visits WHERE ts >= ?", prevSince);
+  const qs = await all<Q>("SELECT ts, visitor, lang, mobile, topic, answered FROM questions WHERE ts >= ?", prevSince);
+  const vs = await all<V>("SELECT ts, visitor FROM visits WHERE ts >= ?", prevSince);
   const cur = summary(qs.filter((q) => q.ts >= since), vs.filter((v) => v.ts >= since));
   const prev = summary(qs.filter((q) => q.ts < since), vs.filter((v) => v.ts < since));
   const curQs = qs.filter((q) => q.ts >= since);
@@ -140,13 +140,13 @@ export function dashboard(period: Period) {
   const mobile = curQs.filter((q) => q.mobile).length;
   const pct = (n: number) => (curQs.length ? Math.round((n / curQs.length) * 100) : 0);
 
-  const open = all<{ id: number; text: string; n: number }>(
+  const open = await all<{ id: number; text: string; n: number }>(
     `SELECT MAX(id) AS id, text, COUNT(*) AS n FROM questions
      WHERE answered = 0 AND handled = 0 GROUP BY LOWER(TRIM(text)) ORDER BY MAX(ts) DESC LIMIT 4`,
   );
-  const openCount = get<{ n: number }>(
+  const openCount = (await get<{ n: number }>(
     "SELECT COUNT(DISTINCT LOWER(TRIM(text))) AS n FROM questions WHERE answered = 0 AND handled = 0",
-  )!.n;
+  ))!.n;
 
   return {
     period,
@@ -166,7 +166,7 @@ export function dashboard(period: Period) {
 
 /* ---------- Questions sans réponse ---------- */
 
-export function unansweredQuestions() {
+export async function unansweredQuestions() {
   return all<{ id: number; text: string; topic: string; lang: string; last: number; n: number; handled: number }>(
     `SELECT MAX(id) AS id, text, topic, lang, MAX(ts) AS last, COUNT(*) AS n, MIN(handled) AS handled
      FROM questions WHERE answered = 0
@@ -175,9 +175,9 @@ export function unansweredQuestions() {
 }
 
 /** Marque comme traitées toutes les fois où cette même question a été posée. */
-export function markHandled(id: number) {
-  const row = get<{ text: string }>("SELECT text FROM questions WHERE id = ?", id);
+export async function markHandled(id: number) {
+  const row = await get<{ text: string }>("SELECT text FROM questions WHERE id = ?", id);
   if (!row) return false;
-  run("UPDATE questions SET handled = 1 WHERE answered = 0 AND LOWER(TRIM(text)) = LOWER(TRIM(?))", row.text);
+  await run("UPDATE questions SET handled = 1 WHERE answered = 0 AND LOWER(TRIM(text)) = LOWER(TRIM(?))", row.text);
   return true;
 }

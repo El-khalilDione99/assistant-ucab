@@ -61,12 +61,12 @@ function split(text: string): string[] {
 
 async function getIndex(): Promise<Index> {
   await seedDocuments();
-  const sig = get<{ s: string }>(
+  const sig = (await get<{ s: string }>(
     "SELECT COUNT(*) || '-' || IFNULL(SUM(id), 0) || '-' || IFNULL(SUM(LENGTH(text)), 0) AS s FROM documents WHERE status = 'ok'",
-  )!.s;
+  ))!.s;
   if (index?.signature === sig) return index;
 
-  const docs = all<{ name: string; category: string; text: string }>(
+  const docs = await all<{ name: string; category: string; text: string }>(
     "SELECT name, category, text FROM documents WHERE status = 'ok' ORDER BY category, id",
   );
   const full = docs

@@ -1,7 +1,5 @@
 import { createHmac, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import path from "node:path";
-import { DATA_DIR, db, get, run } from "./db";
+import { get, run } from "./db";
 
 export const MAX_ADMINS = 2;
 export const SESSION_COOKIE = "ucab-admin";
@@ -35,12 +33,12 @@ export function passwordProblem(password: string): string | null {
  * S'il n'existe encore aucun compte, on crée le premier à partir des variables
  * ADMIN_EMAIL et ADMIN_PASSWORD. Le second compte s'ajoute ensuite depuis l'écran « Comptes ».
  */
-function ensureFirstAdmin() {
-  const count = get<{ n: number }>("SELECT COUNT(*) AS n FROM admins")!.n;
+async function ensureFirstAdmin() {
+  const count = (await get<{ n: number }>("SELECT COUNT(*) AS n FROM admins"))!.n;
   const email = process.env.ADMIN_EMAIL?.trim().toLowerCase();
   const password = process.env.ADMIN_PASSWORD;
   if (count === 0 && email && password) {
-    run(
+    await run(
       "INSERT INTO admins (email, name, pass_hash, created_at) VALUES (?, ?, ?, ?)",
       email,
       process.env.ADMIN_NAME?.trim() || "Référent UCAB",
@@ -50,63 +48,65 @@ function ensureFirstAdmin() {
   }
 }
 
-export function hasAnyAdmin(): boolean {
-  ensureFirstAdmin();
-  return get<{ n: number }>("SELECT COUNT(*) AS n FROM admins")!.n > 0;
+export async function hasAnyAdmin(): Promise<boolean> {
+  await ensureFirstAdmin();
+  return (await get<{ n: number }>("SELECT COUNT(*) AS n FROM admins"))!.n > 0;
 }
 
 /** Change le mot de passe d'un compte. Renvoie une nouvelle session, ou null si l'ancien est faux. */
-export function changePassword(id: number, current: string, next: string) {
-  const row = get<{ pass_hash: string }>("SELECT pass_hash FROM admins WHERE id = ?", id);
+export async function changePassword(id: number, current: string, next: string) {
+  const row = await get<{ pass_hash: string }>("SELECT pass_hash FROM admins WHERE id = ?", id);
   if (!row || !checkPassword(current, row.pass_hash)) return null;
   const hash = hashPassword(next);
-  run("UPDATE admins SET pass_hash = ? WHERE id = ?", hash, id);
+  await run("UPDATE admins SET pass_hash = ? WHERE id = ?", hash, id);
   const maxAge = SESSION_DAYS * 24 * 3600;
-  return { token: sessionToken(id, hash, Date.now() + maxAge * 1000), maxAge };
+  return { token: await sessionToken(id, hash, Date.now() + maxAge * 1000), maxAge };
 }
 
 /* ---------- Session (cookie signé) ---------- */
 
-function secret(): string {
+let cachedSecret: string | null = null;
+
+async function secret(): Promise<string> {
   if (process.env.SESSION_SECRET) return process.env.SESSION_SECRET;
-  // Sans variable, on crée une clé aléatoire gardée dans le dossier des données.
-  db();
-  const file = path.join(DATA_DIR, "session-secret");
-  if (!existsSync(file)) writeFileSync(file, randomBytes(32).toString("hex"), { mode: 0o600 });
-  return readFileSync(file, "utf8").trim();
+  if (cachedSecret) return cachedSecret;
+  // Sans variable, on crée une clé aléatoire gardée dans la base de données.
+  await run("INSERT OR IGNORE INTO meta (key, value) VALUES ('session-secret', ?)", randomBytes(32).toString("hex"));
+  cachedSecret = (await get<{ value: string }>("SELECT value FROM meta WHERE key = 'session-secret'"))!.value;
+  return cachedSecret;
 }
 
-function sign(value: string): string {
-  return createHmac("sha256", secret()).update(value).digest("base64url");
+async function sign(value: string): Promise<string> {
+  return createHmac("sha256", await secret()).update(value).digest("base64url");
 }
 
 /** La signature dépend aussi du mot de passe : le changer déconnecte les anciennes sessions. */
-function sessionToken(id: number, passHash: string, expires: number): string {
+async function sessionToken(id: number, passHash: string, expires: number): Promise<string> {
   const body = `${id}.${expires}`;
-  return `${body}.${sign(`${body}.${passHash}`)}`;
+  return `${body}.${await sign(`${body}.${passHash}`)}`;
 }
 
-export function login(email: string, password: string): { token: string; maxAge: number } | null {
-  ensureFirstAdmin();
-  const row = get<{ id: number; pass_hash: string }>(
+export async function login(email: string, password: string): Promise<{ token: string; maxAge: number } | null> {
+  await ensureFirstAdmin();
+  const row = await get<{ id: number; pass_hash: string }>(
     "SELECT id, pass_hash FROM admins WHERE email = ?",
     email.trim().toLowerCase(),
   );
   if (!row || !checkPassword(password, row.pass_hash)) return null;
   const maxAge = SESSION_DAYS * 24 * 3600;
-  return { token: sessionToken(row.id, row.pass_hash, Date.now() + maxAge * 1000), maxAge };
+  return { token: await sessionToken(row.id, row.pass_hash, Date.now() + maxAge * 1000), maxAge };
 }
 
-export function adminFromToken(token: string | undefined): Admin | null {
+export async function adminFromToken(token: string | undefined): Promise<Admin | null> {
   if (!token) return null;
   const [id, expires, sig] = token.split(".");
   if (!id || !expires || !sig || Number(expires) < Date.now()) return null;
-  const row = get<Admin & { pass_hash: string }>(
+  const row = await get<Admin & { pass_hash: string }>(
     "SELECT id, email, name, pass_hash FROM admins WHERE id = ?",
     Number(id),
   );
   if (!row) return null;
-  const expected = sessionToken(row.id, row.pass_hash, Number(expires)).split(".")[2];
+  const expected = (await sessionToken(row.id, row.pass_hash, Number(expires))).split(".")[2];
   const a = Buffer.from(sig);
   const b = Buffer.from(expected);
   if (a.length !== b.length || !timingSafeEqual(a, b)) return null;
@@ -122,7 +122,7 @@ function readCookie(request: Request, name: string): string | undefined {
   return undefined;
 }
 
-export function adminFromRequest(request: Request): Admin | null {
+export function adminFromRequest(request: Request): Promise<Admin | null> {
   return adminFromToken(readCookie(request, SESSION_COOKIE));
 }
 
@@ -134,8 +134,8 @@ export function sessionCookie(token: string, maxAge: number): string {
 export { readCookie };
 
 /** À appeler en tête de chaque route d'administration. */
-export function requireAdmin(request: Request): Admin | Response {
-  const admin = adminFromRequest(request);
+export async function requireAdmin(request: Request): Promise<Admin | Response> {
+  const admin = await adminFromRequest(request);
   return admin ?? Response.json({ error: "non_connecte" }, { status: 401 });
 }
 

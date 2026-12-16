@@ -22,8 +22,10 @@ Il répond aux futurs bacheliers, aux étudiants et aux parents, en français et
   du dossier `knowledge/` deviennent les premiers documents ; on peut ensuite les supprimer
   ou les remplacer depuis `/admin`. Quand il y a beaucoup de documents, seuls les passages
   utiles à la question sont envoyés à l'IA.
-- **Données** : une base SQLite (intégrée à Node.js, rien à installer) et les fichiers envoyés,
-  dans le dossier `data/` (ou `DATA_DIR`). Ce dossier n'est pas dans GitHub.
+- **Données** : une base SQLite. Avec `TURSO_DATABASE_URL`, elle est en ligne chez Turso
+  (offre gratuite) et rien n'est perdu quand le serveur redémarre : documents (texte lu),
+  photos, comptes et statistiques. Sans cette variable, c'est un fichier dans le dossier
+  `data/` (ou `DATA_DIR`), avec une copie des fichiers envoyés. Ce dossier n'est pas dans GitHub.
 - **IA** : Groq (offre gratuite) par défaut. On peut passer à Claude (payant) en changeant
   la variable `AI_PROVIDER`. Les clés restent sur le serveur, jamais dans le navigateur.
 
@@ -52,8 +54,10 @@ Node.js 22.13 ou plus récent est nécessaire (pour la base SQLite intégrée).
 | `ADMIN_EMAIL` | E-mail du premier compte administrateur |
 | `ADMIN_PASSWORD` | Son mot de passe (8 caractères au moins), à changer ensuite dans « Comptes » |
 | `ADMIN_NAME` | Nom affiché (par défaut « Référent UCAB ») |
-| `DATA_DIR` | Dossier de la base et des fichiers (par défaut `./data`) |
-| `SESSION_SECRET` | Facultatif : clé des sessions. Sinon, une clé est créée dans `DATA_DIR` |
+| `TURSO_DATABASE_URL` | Adresse de la base Turso (`libsql://…`). Vide : base locale dans `DATA_DIR` |
+| `TURSO_AUTH_TOKEN` | Jeton de la base Turso |
+| `DATA_DIR` | Dossier de la base locale et des fichiers (par défaut `./data`) |
+| `SESSION_SECRET` | Facultatif : clé des sessions. Sinon, une clé est créée dans la base |
 
 ## Mise en ligne sur Hostinger (offre Unlimited, Web apps)
 
@@ -63,6 +67,23 @@ Node.js 22.13 ou plus récent est nécessaire (pour la base SQLite intégrée).
 4. Choisir pour `DATA_DIR` un dossier qui n'est pas effacé à chaque mise à jour du site
    (par exemple un dossier à côté de l'application), sinon les documents et les statistiques seraient perdus.
 5. Relier le domaine `assistant-ucab.com` à l'application.
+
+## Mise en ligne sur Render
+
+L'offre gratuite de Render **n'a pas de disque permanent** : tout ce qui est écrit sur le serveur
+est effacé à chaque mise en veille (après 15 minutes sans visite) ou redémarrage. Sans base en ligne,
+le site repart alors avec les documents du dossier `knowledge/`, et l'espace administration affiche
+un avertissement.
+
+Pour garder les données **gratuitement**, mettre la base chez Turso :
+
+1. Créer un compte gratuit sur https://turso.tech, puis une base (région la plus proche : Europe).
+2. Sur la page de la base, copier son adresse (`libsql://…`) et créer un jeton (« Create token »).
+3. Dans Render, onglet **Environment** : ajouter `TURSO_DATABASE_URL` (l'adresse) et
+   `TURSO_AUTH_TOKEN` (le jeton), puis redéployer. L'avertissement disparaît.
+
+Les documents ajoutés avant ces réglages sont perdus : il faudra les envoyer à nouveau une fois.
+(Autre solution, payante : offre Render **Starter** avec un disque monté sur `/var/data` et `DATA_DIR=/var/data`.)
 
 ## Protection
 

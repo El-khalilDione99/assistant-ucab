@@ -83,22 +83,14 @@ export const QUICK: Record<Lang, string[]> = {
     "Conditions d'admission",
     "Comment s'inscrire ?",
     "Frais de scolarité",
-    "Où est le campus ?",
     "Contacter l'UCAB",
-    "Autres filières",
-    "Services aux étudiants",
-    "Découvrir l'UCAB",
   ],
   ar: [
     "التخصصات في داكار",
     "شروط القبول",
     "كيف أسجّل؟",
     "الرسوم الدراسية",
-    "أين يقع الحرم الجامعي؟",
     "التواصل مع الجامعة",
-    "تخصصات أخرى",
-    "خدمات الطلاب",
-    "تعرّف على الجامعة",
   ],
 };
 
